@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>NewsAPI Link Builder</title>
+  <style>
+    body {
+      font-family: 'Courier New', monospace;
+      background: #000;
+      color: #fff;
+      padding: 20px;
+      line-height: 1.6;
+    }
+    h1 {
+      border-bottom: 1px solid #333;
+      padding-bottom: 10px;
+      margin-bottom: 20px;
+      font-size: 1.4em;
+    }
+    textarea, input, button {
+      width: 100%;
+      padding: 10px;
+      margin: 10px 0;
+      background: #111;
+      color: #fff;
+      border: 1px solid #444;
+      font-family: 'Courier New', monospace;
+      box-sizing: border-box;
+    }
+    button {
+      background: #fff;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      border: none;
+      padding: 15px;
+    }
+    button:hover {
+      background: #ccc;
+    }
+    #result {
+      margin-top: 20px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      background: #111;
+      padding: 15px;
+      border: 1px solid #444;
+    }
+    .footer {
+      margin-top: 30px;
+      font-size: 0.8em;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <h1>🔧 NewsAPI Ссылкостроитель</h1>
+
+  <p>Вставьте ссылки на новостные сайты (по одной на строку):</p>
+  <textarea id="urls" rows="6" placeholder="https://www.wired.com
+https://www.technologyreview.com
+https://arstechnica.com
+https://nature.com/news"></textarea>
+
+  <p>Введите ваш API-ключ:</p>
+  <input type="text" id="apiKey" placeholder="ваш_api_ключ_здесь" />
+
+  <button onclick="generateLink()">Создать ссылку</button>
+
+  <div id="result"></div>
+
+  <div class="footer">
+    Генератор для <a href="https://newsapi.org" target="_blank" style="color:#66f;">newsapi.org</a>.
+    Поддерживает извлечение доменов из любых URL.
+  </div>
+
+  <script>
+    function generateLink() {
+      const urls = document.getElementById('urls').value
+        .split('\n')
+        .map(url => url.trim())
+        .filter(url => url && (url.startsWith('http://') || url.startsWith('https://')));
+
+      if (urls.length === 0) {
+        alert('Введите хотя бы одну ссылку');
+        return;
+      }
+
+      const apiKey = document.getElementById('apiKey').value.trim();
+      if (!apiKey) {
+        alert('Введите API-ключ');
+        return;
+      }
+
+      // Извлекаем домены
+      const domains = urls
+        .map(url => {
+          try {
+            return new URL(url).hostname
+              .replace(/^www\./, ''); // убираем www.
+          } catch (e) {
+            return null;
+          }
+        })
+        .filter(Boolean);
+
+      // Уникальные домены
+      const uniqueDomains = [...new Set(domains)].join(',');
+
+      // Базовые параметры
+      const base = 'https://newsapi.org/v2/everything';
+      const q = 'AI%20OR%20artificial%20intelligence%20OR%20science%20OR%20technology%20OR%20innovation%20OR%20research%20OR%20biotech%20OR%20neuroscience%20OR%20quantum%20computing';
+      const language = 'en';
+      const pageSize = '10';
+      const sortBy = 'publishedAt';
+
+      // Формируем URL
+      const link = `${base}?q=${q}&domains=${uniqueDomains}&language=${language}&pageSize=${pageSize}&sortBy=${sortBy}&apiKey=${apiKey}`;
+
+      // Выводим результат
+      document.getElementById('result').innerHTML = `<a href="${link}" target="_blank" style="color:#66f;">${link}</a>`;
+    }
+  </script>
+</body>
+</html>
