@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>NewsAPI Link Builder</title>
+  <title>NewsAPI Ссылкостроитель</title>
   <style>
     body {
       font-family: 'Courier New', monospace;
@@ -27,6 +27,16 @@
       border: 1px solid #444;
       font-family: 'Courier New', monospace;
       box-sizing: border-box;
+    }
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn-group button {
+      flex: 1;
+      min-width: 120px;
+      padding: 12px;
     }
     button {
       background: #fff;
@@ -58,32 +68,49 @@
   <h1>🔧 NewsAPI Ссылкостроитель</h1>
 
   <p>Вставьте ссылки на новостные сайты (по одной на строку):</p>
-  <textarea id="urls" rows="6" placeholder="https://www.wired.com
-https://www.technologyreview.com
+  <textarea id="urls" rows="6" placeholder="https://www.investing.com
+https://www.investopedia.com
+https://data.imf.org
 https://arstechnica.com
 https://nature.com/news"></textarea>
 
   <p>Введите ваш API-ключ:</p>
-  <input type="text" id="apiKey" placeholder="ваш_api_ключ_здесь" />
+  <input type="text" id="apiKey" placeholder="ваш_api_ключ_здесь" value="944250bf37fc477a8d200f3c2a9dbc59" />
 
-  <button onclick="generateLink()">Создать ссылку</button>
+  <p><strong>Выберите период:</strong></p>
+  <div class="btn-group">
+    <button type="button" onclick="setPeriod('24h')">За 24 часа</button>
+    <button type="button" onclick="setPeriod('week')">За неделю</button>
+    <button type="button" onclick="setPeriod('')">Без периода</button>
+  </div>
+
+  <button onclick="generateLink()" style="margin-top: 20px;">Создать ссылку</button>
 
   <div id="result"></div>
 
   <div class="footer">
     Генератор для <a href="https://newsapi.org" target="_blank" style="color:#66f;">newsapi.org</a>.
-    Поддерживает извлечение доменов из любых URL.
+    Поддерживает извлечение доменов даже из URL без https://
   </div>
 
   <script>
-    function generateLink() {
-      const urls = document.getElementById('urls').value
-        .split('\n')
-        .map(url => url.trim())
-        .filter(url => url && (url.startsWith('http://') || url.startsWith('https://')));
+    let selectedPeriod = '';
 
-      if (urls.length === 0) {
-        alert('Введите хотя бы одну ссылку');
+    function setPeriod(value) {
+      selectedPeriod = value;
+      const labels = { '24h': '24 часа', 'week': 'неделя', '': 'не выбран' };
+      alert('Период установлен: ' + labels[value]);
+    }
+
+    function generateLink() {
+      // Получаем и очищаем URL
+      const rawUrls = document.getElementById('urls').value
+        .split('\n')
+        .map(line => line.trim())
+        .filter(line => line);
+
+      if (rawUrls.length === 0) {
+        alert('Введите хотя бы один URL');
         return;
       }
 
@@ -93,33 +120,54 @@ https://nature.com/news"></textarea>
         return;
       }
 
-      // Извлекаем домены
-      const domains = urls
+      // Извлекаем домены с защитой
+      const domains = rawUrls
         .map(url => {
           try {
-            return new URL(url).hostname
-              .replace(/^www\./, ''); // убираем www.
+            // Добавляем https, если нет
+            if (!url.startsWith('http://') && !url.startsWith('https://')) {
+              url = 'https://' + url;
+            }
+            const hostname = new URL(url).hostname;
+            return hostname.replace(/^www\./, '');
           } catch (e) {
+            console.warn('Невалидный URL:', url);
             return null;
           }
         })
         .filter(Boolean);
 
+      if (domains.length === 0) {
+        alert('Не удалось извлечь ни одного валидного домена. Проверьте правильность URL.');
+        return;
+      }
+
       // Уникальные домены
       const uniqueDomains = [...new Set(domains)].join(',');
 
-      // Базовые параметры
+      // Параметры
       const base = 'https://newsapi.org/v2/everything';
       const q = 'AI%20OR%20artificial%20intelligence%20OR%20science%20OR%20technology%20OR%20innovation%20OR%20research%20OR%20biotech%20OR%20neuroscience%20OR%20quantum%20computing';
       const language = 'en';
-      const pageSize = '10';
+      const pageSize = '100';
       const sortBy = 'publishedAt';
 
-      // Формируем URL
-      const link = `${base}?q=${q}&domains=${uniqueDomains}&language=${language}&pageSize=${pageSize}&sortBy=${sortBy}&apiKey=${apiKey}`;
+      // Даты
+      let from = '', to = new Date().toISOString().split('T')[0];
+      if (selectedPeriod === '24h') {
+        const d = new Date(); d.setDate(d.getDate() - 1); from = d.toISOString().split('T')[0];
+      } else if (selectedPeriod === 'week') {
+        const d = new Date(); d.setDate(d.getDate() - 7); from = d.toISOString().split('T')[0];
+      }
 
-      // Выводим результат
-      document.getElementById('result').innerHTML = `<a href="${link}" target="_blank" style="color:#66f;">${link}</a>`;
+      // Формируем URL
+      let url = `${base}?q=${q}&domains=${uniqueDomains}&language=${language}&pageSize=${pageSize}&sortBy=${sortBy}&apiKey=${apiKey}`;
+      if (from) url += `&from=${from}&to=${to}`;
+
+      // Показываем результат
+      document.getElementById('result').innerHTML = `
+        <a href="${url}" target="_blank" style="color:#66f;">${url}</a>
+      `;
     }
   </script>
 </body>
